@@ -1,0 +1,90 @@
+********************************************
+**** Huawei router API (used or absent) ****
+********************************************
+
+Tag name in API         Example string API value                                Available       info                        Variable name & used in script
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------
+--- 192.168.8.1/api/device/signal/ ---> (get) ---> start(), getSignal()
+<plmn>                  "27205"                                                 always          country & network op. id    plmn
+<nei_cellid>            "No1:448No2:317No3:473No4:113"                          always          neighbor PCI                nei_cellid -> currnei[..,..,..,..]
+<rsrq>                  "-14.0dB"                                               always          LTE main signal value       ltersrq
+<rsrp>                  "-94dBm"                                                always          LTE main signal value       ltersrp
+<sinr>                  "-1dB"                                                  always          LTE main signal value       ltesinr
+<rssi>                  "-59dBm"                                                always          LTE main signal value       lterssi
+<cqi0>                  "5"                                                     not always      LTE main quality value      ltecqi0
+<pci>                   "180"                                                   always          LTE main short cell id      PCI
+<cell_id>               "181766"                                                always          LTE main cell id            cell_id
+<enodeb_id>             "0362381"                                               not always      LTE main EnodeB id          ..(or) enodeb_id
+                                                                                                                            ..(or) cell_id -> enodeb_id
+<dlbandwidth>           "10MHz"                                                 always          LTE main performance band   ltedlbandwidth (dl)
+<earfcn>                "DL:397 UL:18397"                                       always          LTE main frequency id       lteearfcn -> lteearfcndl, lteearfcnul
+<ltedlfreq>             "21426"                                                 not always      LTE main frequency          ..(or) ltedlfreq (dl)
+                                                                                                                            ..(or) lteearfcndl->ltedlfreq (dl)
+<nrrsrq>                "-10.0dB"                                               always          NR main signal value        nrrssq
+<nrrsrp>                "-89dBm"                                                always          NR main signal value        nrrsrp
+<nrsinr>                "12dB"                                                  always          NR main signal value        nrsinr
+(nrrssi)                                                                        never           NR main signal value        nrssi (prepared)
+<nrcqi0>                "13"                                                    not always      NR main quality value       nrcqi0
+<scc_pci>               "0xA"                                                   not always      NR main short cell id       scc_pci
+(nrcell_id)                                                                     never           NR main cell id
+(gnodeb_id)                                                                     never           NR main GnodeB id
+<nrdlbandwidth>         "100MHz"                                                always          NR main performance band    nrdlbandwidth (dl)
+<nrearfcn>              "DL:629000 UL:629000"                                   always          NR main frequency id        nrearfcn -> nrearfcndl, nrearfcnul ->..
+                                                                                                                            ..-> nrmain (if not available new API)
+<nrdlfreq>              "3435000kHz"                                            always          NR main frequency           nrdlfreq (dl)
+<band>                  "7" (or)..                                              not always(old) ..(or) LTE main band        band->ltemain
+                        .."10MHz@1302(B3) + 10MHz@150(B1) + 100MHz@620000(N78)" not always(new) ..(or) LTE & NR..     
+                                                                                                ..(and) 2nds (dl)bandwidth  (instant view)
+                                                                                                ..(and) 2nds earfcn(dl)     (instant view & aggregate stored)
+                                                                                                ..(and) main bands          ltemain & nrmain
+                                                                                                ..(and) 2nds bands          (instant view & aggregate stored)
+
+--- 192.168.8.1/api/monitoring/status ---> (get) ---> getStatus()
+<CurrentNetworkTypeEx>  "101"                                                   always(?)       LTE aggregation on          is4gp
+
+--- 192.168.8.1/api/device/antenna_type ---> (get) ---> getAntenna()
+<antenna1type>          "1"                                                     always(?)       LTE or NR ext ant.1 status  currant[1]
+<antenna2type>          "0"                                                     always(?)       LTE or NR ext ant.2 status  currant[2]
+
+--- 192.168.8.1/api/net/net-mode ---> (get&set) ---> getNetmode(), clickSetLTEBand(), clickSetNRBand()
+<LTEBand>               "7A0880800D5"                                           always(?)       LTE bands allowed           (instant view & set)
+<NRBand>                "7A0880800D5"                                           always(?)       NR bands allowed            (instant view & set)
+<NetworkMode>           "00"                                                    always(?)       network/s in use            (only set)
+
+--- 192.168.8.1/api/webserver/accessibility ---> (get&set) ---> start(), reSetTimeout()
+<timeout>               "50"                                                    not always      minutes timeout             (instant view & set)
+
+--- 192.168.8.1/html/home.html ---> (get) ---> reSetTimeout(), clickSetLTEBand(), clickSetNRBand()
+name="csrf_token" content="..."                                                 always          token validation always set (instant use)
+
+
+
+************************************************
+**** other functions for direct use of API  ****
+************************************************
+
+Function            Info
+---------------------------------------------------------
+extractXML()        extract string value by API
+typeBand()          decode <LTEBand> & <NRBand> API value
+
+
+
+**************************************
+**** Deficient Huawei router APIs ****
+**************************************
+
+Tag name in API     when/where Deficient    Info API                            Info API deficient
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+<nei_cellid>        Always                  neighbor PCI (cells)                Not unequivocal identification bands or cells; NR?
+<cqi0>              in old API              LTE main quality value              Not signal value
+<enodeb_id>         in old API              LTE main EnodeB identification      *resolved*
+<ltedlfreq>         in old API              LTE main frequency                  *resolved*
+(nrrssi)            Always                  NR main signal value                Not signal value
+<nrcqi0>            in old API?             NR main quality value               Not signal value
+<scc_pci>           in old API?             NR main short cell identification   Sever deficient for unequivocal identification NR main band or cell; 
+                                                                                *partially resolved* with if availables scc_pci+nrearfcn, but possible change by operator network
+(nrcell_id)         Always                  NR main cell identification         Sever deficient for unequivocal identification NR main band or cell & node & BTS
+(gnodeb_id)         Always                  NR main GnodeB identification       Not identification node & BTS
+<band>              in old API              LTE main band                       Not 2nds LTE bands; Not main & 2nds NR bands; NR main band *resolved*
+<band>              in new API              LTE & NR main & 2nd bands           Not unequivocal identification for 2nds LTE & NR band
