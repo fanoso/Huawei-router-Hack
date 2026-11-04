@@ -17,7 +17,7 @@
 
 ### Info
 - Tested with **Huawei B818 and B636 4G** router and **Firefox, Edge, Chrome** browsers. 
-- Base code v5.0 by miononno.it, Advanced **v2.1.0** by Riccardo Fanelli.
+- Base code v5.0 by miononno.it, Advanced **v2.2.0** by Riccardo Fanelli.
 
 ---
 
@@ -36,15 +36,15 @@
 
 ### Info
 - Testato con **Huawei B818 e B636 4G** router e browser **Firefox, Edge, Chrome**.
-- Codice base v5.0 di miononno.it, Evoluzione **v2.1.0** di Riccardo Fanelli.
+- Codice base v5.0 di miononno.it, Evoluzione **v2.2.0** di Riccardo Fanelli.
 
 ---
 
-![screen image](screenshot1.jpg)
+![screen image](screenshot1.png)
 
-![screen image](screenshot2.jpg)
+![screen image](screenshot2.png)
 
-![screen image](screenshot3.jpg)
+![screen image](screenshot3.png)
 
 ```javascript
 javascript:ftb();
@@ -121,7 +121,9 @@ function start()
         ["lte","nr"].forEach(b=>{if(defltenr[b]="undefined"!=typeof extractXML((b=="nr"?b:"")+"rsrp",d))ltenr.push(b)});
 /*defined cqi0,enodeb_id,ltedlfreq,nrrssi(alw.und.),nrcqi0,scc_pci - always undefined NRcell_id, GNodeB*/
         for(const[k]of Object.entries(defined))if(!(defined[k]="undefined"!=typeof extractXML(k,d)))undef.push(k);
-        h="";for(const v of undef){if(defltenr["lte"]&&(v=="enodeb_id"||v=="ltedlfreq"||v=="cqi0"))h+=v+", ";if(defltenr["nr"]&&(v=="nrrssi"||v=="nrcqi0"||v=="scc_pci"))h+=v+", "}if(h)msg("Unavailable in modem API: "+h.slice(0,-2));/*view in console*/
+/*view in console un/available data API*/
+        msg("<band> tag type in modem API: "+(extractXML("band",d).includes("@")?"New":"Old")+" format");
+        h=defltenr["nr"]?"NR gnodeb_id (always), NR cell_id (always), NR nrrssi (always but prepared), ":"";for(const v of undef){if(defltenr["nr"]&&(v=="nrcqi0"||v=="scc_pci"))h+="NR "+v+", ";if(defltenr["lte"]){if(v=="enodeb_id"||v=="ltedlfreq")h+="LTE "+v+" (resolved), ";if(v=="cqi0")h+="LTE"+v+", "}}if(h)msg("Unavailable data in modem API: "+h.slice(0,-2));
 /*set LTE&NR HTML*/ 
         undef.forEach(b=>{if(b.includes("cqi0"))document.getElementById("selsign"+net(b)).options[1].disabled=true});
         ltenr.forEach(b=>document.querySelectorAll("."+b).forEach(e=>e.style.display="block"));
@@ -146,7 +148,7 @@ function currentData()
         getNetmode(),
     ]).then(function()
     {
-        signals();
+        setSignal();
         cells();
         neiCells();
         averges();
@@ -159,9 +161,9 @@ function getSignal()
     return new Promise((resolve)=>{fetch("/api/device/signal").then(r=>r.text()).then(d=>
     {
 /*get&view signal;undefined=""or0*/
-        signnam.forEach(b=>{if(!undef.includes(b))ih(b,signval[b]=extractXML(b.replace("lte",""),d));else signval[b]=(b=="nrrssi"||b.includes("cqi0"))?"0":""});
+        signname.forEach(b=>{if(!undef.includes(b))ih(b,signval[b]=extractXML(b.replace("lte",""),d));else signval[b]=(b=="nrrssi"||b.includes("cqi0"))?"0":""});
 /*get signal*/
-        signnam2.forEach(b=>signval[b]=extractXML(b=="lteearfcn"?"earfcn":b,d));
+        signname2.forEach(b=>signval[b]=extractXML(b=="lteearfcn"?"earfcn":b,d));
         signal=d;resolve();
     })});
 }
@@ -186,14 +188,14 @@ function getNetmode()
         if(defltenr["lte"])ih("lteallowed",typeBand(extractXML("LTEBand",d)));if(defltenr["nr"])ih("nrallowed",typeBand(extractXML("NRBand",d)));netmode=d;resolve();
     })});
 }
-function signals()
+function setSignal()
 {
     ce=signval["cell_id"];ba=signval["band"];curagg={"lte":[],"nr":[]};currnei=[];eat="";
     cet=!defltenr["lte"]?"":"(main)<cell_id>"+ce+"\n";
 /*set string=>number&error*/
     for(i=defltenr["nr"]?0:7,l=defltenr["lte"]?12:5;i<l;i++)
     {
-        if(i==5)i=7;k=signnam[i];
+        if(i==5)i=7;k=signname[i];
         currval[k]=+(signval[k].replace(/[^0-9\.\-]/g,"")||-999);if(currval[k]>100||currval[k]<-300)currval[k]=-999;/*error=-999*/
         if(currval[k]>-999)currval[k]+=(signval[k].includes("gt")?1:signval[k].includes("lt")?-1:0);/*">"+1 "<"-1*/
     }
@@ -277,9 +279,9 @@ function cells()
         if(b=="nr"){pc=signval["scc_pci"];if(!pc)break;en="",c=pc+"-"+signval[b+"earfcndl"]}/*no scc_pci exit|NRcell=scc_pci+nrearfcndl*/
         else{pc=signval["pci"],en=signval["enodeb_id"],c=signval["cell_id"]}
         if(cellchange[b])celcha[b]=true;
-        if((celcha[b]||Date.now()>celint[b]+3600000)&&!cellchange[b]&&+pc&&(+signval[b+"earfcndl"]||+signval[b+"earfcnul"]))/*2nd interval&timeint&certain PCI+earfcn*/
+        if((celcha[b]||Date.now()>celint[b]+3600000)&&!cellchange[b]&&+pc&&(+signval[b+"earfcndl"]||+signval[b+"earfcnul"]))/*at 2nd interval or after 1 hour & certain PCI+earfcn*/
         {
-            if(!celcha[b]||(celcha[b]&&cellcurrent[b]!=celcur[b]))/*flash sign*/ 
+            if(!celcha[b]||(celcha[b]&&cellcurrent[b]!=celcur[b]))/*no signal jumps*/ 
             {
                 s=true;celcur[b]=cellcurrent[b],celint[b]=Date.now(),t=new Date().toLocaleString(navigator.language,{dateStyle: 'short'});
 /*add*/         if(!day.includes(t))
@@ -315,17 +317,14 @@ function neiCells()
         h="";tb.style.opacity=1;
         currnei.forEach(v=>
         {
-            b0=v,b1="-",b2="-";b3="-";
-            for(const[a]of Object.entries(cel))
-                if(cel[a][0]==v)
+            b0=v,b1="",b2="";b3="";
+            for(const[a,k]of Object.entries(cel))
+                if(k[0]==v)
                 {
-/*unique*/          if(b1=="-"){b1=cel[a][1];b2=cel[a][2];b3=cel[a][5]}
-/*double*/          else{b0=v+"*";b1="..";b2="..";b3=".."}
+/*unique*/          if(!b1){b1=k[1];b2=k[2];b3=(k[5] in bts)?bts[k[5]][0]:k[5]}
+/*double*/          else{b0=v+"*";b1="...";b2="...";b3="..."}
                 }
-            if(neistatus==1)b3="";
-            else if(recstatus["nr"]||recstatus["lte"])b3="<div style='position:relative'>"+b3+"<span name='recnei' style='position:absolute;left:5.8em'></span></div>";
-            else if(b3 in bts)b3=bts[b3][0];
-            h+="<tr><td>"+b0+"</td><td>"+b1+"</td><td>"+b2+"</td><td>"+b3+"</td><tr>";
+            h+="<tr><td>"+b0+"-"+b1+"</td><td>"+b2+"</td><td>"+(neistatus==1?"":b3)+"</td><tr>";
         });
         tb.innerHTML=h;
     }
@@ -356,6 +355,8 @@ function averges()
             {
                 recstatus[b]=1;reccount[b]++;
                 ih("medcount"+b,reccount[b]+"/");
+/*rec aggreg*/  curagg[b].forEach(a=>{recnumagg[b][a]=(a in recnumagg[b])?recnumagg[b][a]+1:1});
+/*rec nei*/     currnei.forEach(a=>{recnumnei[b][a]=(a in recnumnei[b])?recnumnei[b][a]+1:1});
             }
         }
 /*cur*/ else if(!recstatus[b])
@@ -405,20 +406,6 @@ function averges()
                 }
             }
     }
-/*nei*/
-    currnei.forEach((v,k)=>
-    {
-        h="";ltenr.forEach(b=>
-        {
-            if(recstatus[b]==1)
-            {
-                recnumnei[b][v]=(v in recnumnei[b])?recnumnei[b][v]+1:1;
-                h+=(h?"&ensp;":"")+recnumnei[b][v];
-            }
-        });
-        
-        if(h&&neistatus==2)document.getElementsByName("recnei")[k].innerHTML=h;
-    });
 }
 function charts()
 {
@@ -479,25 +466,23 @@ function clickRecMed(a,b)
     c=document.getElementById("count"+b),ss=document.getElementById("selsign"+b),msc=document.getElementById("medsetcount"+b);
 	if(a.checked)
 	{
-        recstatus[b]=1;recpci[b]=signval[b=="nr"?"scc_pci":"pci"],recearfcn[b]=signval[b+"earfcndl"],recant=currant[1]+"-"+currant[2],recband[b]=signval[b+"main"],recenb[b]=b=="nr"?"":signval["enodeb_id"],recenbnr=b=="nr"&&defltenr["lte"]?signval["enodeb_id"]+"(LTE)":"";       
+        recstatus[b]=1;recpci[b]=signval[b=="nr"?"scc_pci":"pci"],recearfcn[b]=signval[b+"earfcndl"],recant=currant[1]+"-"+currant[2],recband[b]=signval[b+"main"],recenb[b]=b=="nr"?"":signval["enodeb_id"],recenbnr[b]=b=="nr"&&defltenr["lte"]?signval["enodeb_id"]+"(LTE)":"";       
 		reccount[b]=0,recmaxcount[b]=999;recpause[b]="";ih(b+"band",recband[b]+"►");
-        if(neistatus==2)ih("neitaps","<tr><td>PCI</td><td>EARFCN dl</td><td>Band</td><td>ENodeB id&emsp;Count</td></tr>");
         c.firstChild.data="Count:",msc.value=recmaxcount[b],ia("medsetcount"+b,"onblur","clickNumRecMed(this,'"+b+"')"),ss.disabled=true;
 	}
 	else if(a.indeterminate)
     {
-        recstatus[b]=3;recenb[b]+=recenbnr;
+        recstatus[b]=3;recenb[b]+=recenbnr[b];
         for(r=[["","","",""],[0,0,0,0]],i=0;i<4;i++)for(const[k,v]of Object.entries(recnumnei[b]))if(!r[0].includes(k)&&v>r[1][i]){r[0][i]=k;r[1][i]=v}for(recneires[b]="",i=0;i<4;i++)if(r[0][i])recneires[b]+=r[0][i]+"("+r[1][i]+")-";recneires[b]=recneires[b].slice(0,-1);
-        if(neistatus==2)ih("neirec"+b,(b=="nr"?"NR ":"")+"RecNei(Num):<span class='val'>"+recneires[b]+"</span>");
+        recaggres[b]="";for(const[k,v]of Object.entries(recnumagg[b]))recaggres[b]+=k+"("+v+")-";recaggres[b]=recaggres[b].slice(0,-1);
         ih("medcount"+b,reccount[b]+"■/"),ih("store"+b,"<button class='but2'onclick='clickStorage(\"rec\",\""+b+"\")'>Save Rec.</button>");
     }
 	else
 	{
         recstatus[b]=0;
         for(const[p]of Object.entries(currval))if(net(p)==b){if(!p.includes("rssi")){recmax[p]=-999,recmin[p]=999,recmedcha[p].length=0}recmed[p]=0}
-        Object.keys(recnumnei[b]).forEach(i=>delete recnumnei[b][i]);
+        Object.keys(recnumnei[b]).forEach(i=>delete recnumnei[b][i]);Object.keys(recnumagg[b]).forEach(i=>delete recnumagg[b][i]);
         ihn(["med"+b+"rsrp","med"+b+"rsrq","med"+b+"sinr","med"+b+"rssi","med"+selsign[b]]);
-        if(neistatus==2&&!recstatus["nr"]&&!recstatus["lte"])ih("neitaps","<tr><td>PCI</td><td>EARFCN dl</td><td>Band</td><td>Location</td></tr>"),ih("neirec"+b,"");
         c.firstChild.data="CurrentMed:",ih("medcount"+b,""),msc.value=curmaxcount[b]?curmaxcount[b]:"",ia("medsetcount"+b,"onblur","clickNumCurMed(this,'"+b+"')"),ih("store"+b,""),ss.disabled=false;
 	}
 }
@@ -507,24 +492,23 @@ function clickNei(a)
     n=document.getElementById('nei').style;ih('neitab',"");
     function td(c,d,e,f)
     {
-        s=document.documentElement.style,s.setProperty("--neitd1",c+"%"),s.setProperty("--neitd2",d+"%"),s.setProperty("--neitd3",e+"%"),s.setProperty("--neitd4",f+"%");
+        s=document.documentElement.style,s.setProperty("--neitd1",c+"%"),s.setProperty("--neitd2",d+"%"),s.setProperty("--neitd3",e+"%");
     }
     if(a.checked)
 	{
         neistatus=1;
         ee=defltenr["lte"]?document.getElementById("chlte"):document.getElementById("chnr");n.height=ee.clientHeight-2*parseInt(getComputedStyle(ee).padding)+"px";
-        td(26,48,26,0);ih("neitaps","<tr><td>PCI</td><td>EARFCN dl</td><td>Band</td></tr>");
+        td(74,26,0);ih("neitaps","<tr><td>PCI-EARFCN dl</td><td>Band</td></tr>");
     }
     else if(a.indeterminate)
     {
         neistatus=2,n.width="24em";
-        td(13,24,13,50),ih("neitaps","<tr><td>PCI</td><td>EARFCN dl</td><td>Band</td><td>"+(recstatus["nr"]||recstatus["lte"]?"ENodeB id&emsp;Count":"Location")+"</td></tr>");
-        ltenr.forEach(b=>{if(recstatus[b]==3)ih("neirec"+b,(b=="nr"?"NR ":"")+"RecNei(Num):<span class='val'>"+recneires[b]+"</span>")});
+        td(37,13,50),ih("neitaps","<tr><td>PCI-EARFCN dl</td><td>Band</td><td>BTS location</td></tr>");
     }
     else
     {
         neistatus=0,n.width="12em",n.height="2em";
-        td(0,0,0,0);ihn(["neitaps","neireclte","neirecnr"]);
+        td(0,0,0);ihn(["neitaps"]);
     }
 }
 function clickSetLTEBand(bs)
@@ -554,9 +538,9 @@ function clickTime()
 }
 function clickInfo()
 {
-    alert("--- DEFINITIONS\n\n_ RSSI: Strength of the useful signal, Strength of interference signals from other sources and noise.\n_ RSRP: Strength of the useful signal.\n_ RSRQ: Quality of the useful signal strength relative to interference and noise (RSRP/RSSI).\n_ SINR: Quality of signal efficiency or purity relative to interference and noise (if purity=noise value=0).\n_ CQI: Standardized signal quality assessment calculated by the modem and sent to the BTS, which uses it to modulate the signal balancing volume of data transmitted per second (speed) with the reliability (0–15).\n_ Signal: Signal quality assessment calculated by balancing the underlying parameters (set in the script).\n_ Frequency: Specific radio frequency transmission value per second (speed).\n_ Bandwidth: Width of a radio frequency range or the interval between two radio frequencies (volume).\n_ EARFCN: Standard identification value that identifies a specific radio frequency.\n_ Band: Standard identification number used to identify a portion or subdivision of radio frequencies.\n_ Cell id: Identifier number for a specific radio signal (band) used for data transmission and reception.\n_ PCI: Shortened identifier number for a cell within a limited area.\n_ ENodeB id/GNodeB id(NR): Identifier number for a transceiver or transmission node managing one or more radio signals.\n_ BTS: Base station with one or more transceivers.\n_ PLMN: Identifier number for the country and network operator.\n");
-    alert("--- INFO\n\n"+info+"\n_ Unspecified data is LTE.\n_ With 4G+5G modem, external antenna is always NR.\n_ ENodeB id and BTS location box are only LTE; Unavailable in NR modem API.\n_ In Neighbor cells box, the cells are not unequivocally identified (no API).\n_ In band box, the 2nds bands are not unequivocally identified (no API).\n_ Unavailable API data (view browser console) may cause missing information or anomalies:\n__ 5G always undefined: (nrcell_id), (gnodeb_id), nrrssi(prepared).\n__ 5G possible undefined: nrcqi0, scc_pci.\n__ 4G possible undefined: cqi0, enodeb_id(resolved), ltedlfreq(resolved).");
-    alert("--- PARAMETERS\n\n--- SIGNAL VALUE LIMITS\nmax_rssi="+max_rssi+"dBm\tmin_rssi="+min_rssi+"dBm\nmax_rsrp="+max_rsrp+"dBm\tmin_rsrp="+min_rsrp+"dBm\nmax_rsrq="+max_rsrq+"dB\tmin_rsrq="+min_rsrq+"dB\nmax_sinr="+max_sinr+"dB\tmin_sinr="+min_sinr+"dB\n(set in script)\n--- SIGNAL QUALITY BALANCED\nsignal_balance_rssi="+signal_balance_rssi+"%\nsignal_balance_rsrp="+signal_balance_rsrp+"%\nsignal_balance_rsrq="+signal_balance_rsrq+"%\nsignal_balance_sinr="+signal_balance_sinr+"%\n(set in script)\n--- GEOGRAPHICAL AREA BANDS\ngeo_area="+geo_area+"\n(list, add & set in script)\n--- EARFCN dl\n(list, add in script)\n--- FREQUENCY BANDS dl LOW\n(list, add in script)\n--- BTS LOCATIONS\n(list, add & del in script)");
+    alert("--- INFO ---\n\n"+info+"\n_ Unspecified data is LTE.\n_ With 4G+5G modem, external antenna is always NR.\n_ ENodeB id and BTS location box and BTS location list are only LTE; GNodeB id unavailable in NR modem API.\n_ In Neighbor cells box, the cells are not unequivocally identified (no EARFCN dl in API).\n_ In band box, the 2nd aggregated bands are not unequivocally identified (no PCI in API).\n_ 2nd aggregated bands are available only with a new format <band> tag in API.\n_ Unavailable modem API data (viewed in browser console):\n___ 5G always undefined: (cell_id), (gnodeb_id), nrrssi(prepared).\n___ 5G possible undefined: nrcqi0, scc_pci.\n___ 4G possible undefined: cqi0, enodeb_id (resolved), ltedlfreq(resolved).\n_ Missing information or possible anomalies by unavailable modem API data:\n___ Identification cells: (cell_id) (5G, always), scc_pci (5G).\n___ Identification BTS location: (gnodeb_id) (5G, always), enodeb_id (4G, resolved).\n___ Signal: nrrssi (5G, always but prepared), nrcqi0 (5G), cqi0 (4G).\n___ Band performance: ltedlfreq (4G, resolved).");
+    alert("--- DEFINITIONS ---\n\n_ RSSI: Strength of the useful signal, Strength of interference signals from other sources and noise.\n_ RSRP: Strength of the useful signal.\n_ RSRQ: Quality of the useful signal strength relative to interference and noise (RSRP/RSSI).\n_ SINR: Quality of signal efficiency or purity relative to interference and noise (if purity=noise value=0).\n_ CQI: Standardized signal quality assessment calculated by the modem and sent to the BTS, which uses it to modulate the signal balancing volume of data transmitted per second (speed) with the reliability (0–15).\n_ Signal: Signal quality assessment calculated by balancing the underlying parameters (set in the script).\n_ Frequency: Specific radio frequency transmission value per second (speed).\n_ Bandwidth: Width of a radio frequency range or the interval between two radio frequencies (volume).\n_ EARFCN: Standard identification value that identifies a specific radio frequency.\n_ Band: Standard identification number used to identify a portion or subdivision of radio transmission and reception frequencies (cell).\n_ Cell id: Identifier number for a specific radio signal used for data transmission and reception (band).\n_ PCI: Shortened identifier number for a cell within a limited area.\n_ ENodeB id/GNodeB id(NR): Identifier number for a transceiver or transmission node managing one or more radio signals.\n_ BTS: Base station with one or more transceivers.\n_ PLMN: Identifier number for the country and network operator.\n");
+    alert("--- PARAMETERS ---\n\n--- SIGNAL VALUE LIMITS\nmax_rssi="+max_rssi+"dBm\tmin_rssi="+min_rssi+"dBm\nmax_rsrp="+max_rsrp+"dBm\tmin_rsrp="+min_rsrp+"dBm\nmax_rsrq="+max_rsrq+"dB\tmin_rsrq="+min_rsrq+"dB\nmax_sinr="+max_sinr+"dB\tmin_sinr="+min_sinr+"dB\n(set in script)\n--- SIGNAL QUALITY BALANCED\nsignal_balance_rssi="+signal_balance_rssi+"%\nsignal_balance_rsrp="+signal_balance_rsrp+"%\nsignal_balance_rsrq="+signal_balance_rsrq+"%\nsignal_balance_sinr="+signal_balance_sinr+"%\n(set in script)\n--- GEOGRAPHICAL AREA BANDS\ngeo_area="+geo_area+"\n(list, add & set in script)\n--- EARFCN dl\n(list, add in script)\n--- FREQUENCY BANDS dl LOW\n(list, add in script)\n--- BTS LOCATIONS\n(list, add & del in script)");
 }
 function clickStorage(tipo,b)
 {
@@ -564,25 +548,25 @@ function clickStorage(tipo,b)
     if(tipo=="rec")
     {
         savq=["Input record info (optional)."],savl=[35];
-        h0="Records:",h1="*° Unavailable in NR modem API; The LTE alternative, if available, is only indicative.<br>*¹ Unequivocally identification unavailable in API.<br>For analysis of recordings select table, copy & paste it into Excel sheet or 'Export'.";
-        re1=[["","Date, Time","Info","Network","Antennas","PCI","EARFCN dl","Band","ENodeB id*°","BTS location","Count-Interval","RSSI","RSRP","","","RSRQ","","","SINR","","","Signal","","","CQI","","","Neighbor cells*¹"],["","","","","Ant1-Ant2","","","","","","Num-Sec","Med","Med","Max","Min","Med","Max","Min","Med","Max","Min","Med","Max","Min","Med","Max","Min","1st(Num)-2nd(Num)-3rd(Num)-4th(Num)"]];
+        h0="Records:",h1="*° NR 'GNodeB id' unavailable in modem API; LTE 'ENodeB id' alternative, if available, is only indicative.<br>*¹ Main and 2nd aggregated bands; 2nd aggregated bands are available only with a new format &lt;band&gt; tag in API; 'PCI' unavailable in API for unequivocally identification.<br>*² Top 4 with most hits; NR 'EARFCN dl' unavailable in API for unequivocally identification.<br>For analysis of recordings select table, copy and paste it into Excel sheet or 'Export'.";
+        re1=[["","Date, Time","Info","Network","Antennas","PCI-EARFCN dl","Band","ENodeB id*°","BTS location","Count-Interval","RSSI","RSRP","","","RSRQ","","","SINR","","","Signal","","","CQI","","","Aggregated cells*¹","Neighbor cells*²"],["","","","","Ant1-Ant2","","","","","Num-Sec","Med","Med","Max","Min","Med","Max","Min","Med","Max","Min","Med","Max","Min","Med","Max","Min","EARFCN dl(Band)(Num)-...","1st PCI(Num)-2nd...-3rd...-4th..."]];
         re2=[];
         re3=JSON.parse(localStorage.getItem(sn));re3s=JSON.parse(JSON.stringify(re3));
-        for(const[k]of Object.entries(re3)){re3[k]=loc(re3[k],7)}
+        for(const[k]of Object.entries(re3)){re3[k]=loc(re3[k],7);re3[k][4]+="-"+re3[k][5];re3[k].splice(5,1)}
     }
     if(tipo=="bts")
     {
-        savq=["Input ENodeB & BTS location name (optional).\n(input permanent name (in grey) in Hack script)\n(info about ENodeB & BTS in cellmapper.net, lteitaly.it or other)","Input availables ENodeB bands (optional)."],savl=[35,35];
-        h0="BTS locations:",h1="*° Douplicate.<br>The values may be subject to change by the network operator.<br>For permanent save of location (grey in table), add them manually in Hack script.";
+        savq=["Input ENodeB and BTS location name (optional).\n(input permanent name (in grey) in Hack script)\n(info about ENodeB and BTS in cellmapper.net, lteitaly.it or other)","Input availables ENodeB bands (optional)."],savl=[35,35];
+        h0="BTS locations:",h1="*° Douplicate.<br>NR 'GNodeB id' unavailable in modem API; 'BTS location' recognition is disabled for NR.<br>For permanent save of BTS location (grey in table), add them manually in Hack script; the values may be subject to change by the network operator.";
         re1=[["ENodeB id","BTS location","Availables bands"]];
         re2=JSON.parse(JSON.stringify(bts_location));
         re3=JSON.parse(localStorage.getItem(sn));
     }
     if(tipo=="cel")
     {
-        h0="Main band cells:",h1="*° Unavailables in NR modem API; NR 'PCI'+'EARFCN dl' alternative may have possible anomalous if changes; If NR 'PCI' unavailable this function is disabled.<br>*¹ Douplicate 'PCI', not identifiable in 'Neighbor cells'.<br>*² Daily average in green/red lines is calculated from averages recorded at the time of connection to main band cell or after every hour of continuous connection to it; Daily hits is black lines or dots or blue dots for cell data change; Changes:1'PCI' 2'EARFCN dl''Frequency dl' 3'Band' 4'Bandwidth dl' 5'ENodeB id'; Max days stored:"+boxcl+"; For details move cursor in charts.<br>*³ If availables; Unequivocally identification unavailable in API.<br>Unequivocally identification of cell or band occurs only when connecting to it as the main band; Unequivocally identification of cells can be done with 'Cell id' or 'PCI'+'EARFCN dl'; NR 'Cell id' unavailable in API; NR 'PCI' not always available in API.<br>For good speed performance with high 'Frequency dl', 'Bandwidth dl' & Signal quality bands.<br>Set specific bands with 'PCI'+'EARFCN dl' in '192.168.8.1/->..->System Settings->Developer options->Band selection->..' if available.<br>Cells data may be subject to change by the network operator.";
-        re1=[["Cell id*°","PCI*¹","EARFCN dl","Band","Frequency dl","Bandwidth dl","ENodeB id*°","BTS location","Daily hits & Signal quality*²","Aggregate bands*³"],["","","","","Mhz","Mhz","","","","EARFCN dl(Band)"]];
-        re2={"Total daily hits":["","","","","","","","",""]};dys=JSON.parse(localStorage.getItem(store["day"]));
+        h0="Main band cells:",h1="*° NR 'Cell id' and NR 'GNodeB id' unavailable in modem API; NR 'PCI-EARFCN dl' alternative may have possible anomalous if changes by the network operator; if NR 'PCI' unavailable this function is disabled for NR.<br>*¹ Douplicate 'PCI'; 'EARFCN dl' unavailable in API for unequivocally identification in 'Neighbor cells'.<br>*² Daily average in green/red lines is calculated from averages recorded at the time of connection to main band cell or after every hour of continuous connection to it; daily hits is black lines or dots or blue dots for cell data change; changes:1'PCI' 2'EARFCN dl''Frequency dl' 3'Band' 4'Bandwidth dl' 5'ENodeB id'; max days stored:"+boxcl+"; for details move cursor in charts.<br>*³ Main and 2nd aggregated bands; 2nd aggregated bands are available only with a new format &lt;band&gt; tag in API; 'PCI' unavailable in API for unequivocally identification.<br>The unequivocally identification of a cell or band occurs when connecting to it as main and can be recognized with 'Cell id' or 'PCI-EARFCN dl'; 'PCI' and 'EARFCN dl' may be subject to change by the network operator.<br>For good speed performance, connect to high 'Frequency dl', 'Bandwidth dl' and Signal quality bands.<br>Set specific bands with 'PCI' and 'EARFCN dl' in '192.168.8.1/->...->System Settings->Developer options->Band selection->...', if available.";
+        re1=[["Cell id*°","PCI*¹-EARFCN dl","Band","Frequency dl","Bandwidth dl","ENodeB id*°","BTS location","Daily hits & Signal quality*²","Aggregate bands*³"],["","","","Mhz","Mhz","","","","EARFCN dl(Band)-..."]];
+        re2={"Total daily hits":["","","","","","","",""]};dys=JSON.parse(localStorage.getItem(store["day"]));
         re3=JSON.parse(localStorage.getItem(sn));re3s=JSON.parse(JSON.stringify(re3));
         td=dys.length;tt=Array.from({length: td},(_,i)=>0);
         max=0;ttt=0;for(const[,a]of Object.entries(re3)){a[6].forEach((e,k)=>{ttt+=e[0];tt[k]+=e[0];if(tt[k]>max)max=tt[k]});}
@@ -598,7 +582,7 @@ function clickStorage(tipo,b)
                 hh+='<div style="position:absolute;left:'+px+'px;height:'+hcl+'px;width:'+lcl+'px"title="'+dys[kk]+'\nHits:'+ro(e[0]/tt[kk]*100)+'% ('+e[0]+'/'+tt[kk]+')\nMedSigal:'+e[1]+'%'+(e[2]?'\nChanges:'+e[2]:'')+'"></div>';
             });
             re3[k][6]='<div style="position:relative"title="Total\nDays:'+ro(ttd/td*100)+'% ('+ttd+'/'+td+')\nHits:'+ro(tn/ttt*100)+'% ('+tn+'/'+ttt+')\nMedSigal:'+ro(tm)+'%">'+hh+'<svg version="1.1"viewBox="0 0 '+wcl+' '+hcl+'"width="'+wcl+'"height="'+hcl+'"preserveAspectRatio="xMaxYMax slice"style="border:1px solid %23448;padding:1px;margin:0 0 -4px;width:'+wcl+'px">'+h+'</svg><div>';
-/*aggregat*/re3[k][7]='<div style="font-size:11px;overflow-wrap:break-word;white-space:normal;max-width:300px">'+a[7].toString().replaceAll(",","-")+'</div>';
+/*aggregat*/re3[k][7]='<div style="font-size:11px;overflow-wrap:break-word;white-space:normal;max-width:320px">'+a[7].toString().replaceAll(",","-")+'</div>';
 /*ENB&loca*/re3[k]=loc(re3[k],5);
         }
         h="",hh="",px=dys.length*lcl+2;/*day chart*/
@@ -607,8 +591,8 @@ function clickStorage(tipo,b)
             px-=lcl;py=hcl-tt[k]/max*hcl;
             h+='<line x1="'+px+'"y1="'+hcl+'"x2="'+px+'"y2="'+py+'"stroke="black"stroke-width="'+lcl+'"/>';hh+='<div style="position:absolute;left:'+px+'px;height:'+hcl+'px;width:'+lcl+'px"title="'+e+'\nHits:'+tt[k]+'"></div>';
         });
-        if(h)re2["Total daily hits"][7]='<div style="position:relative"title="Total\nDays:'+td+'\nHits:'+ttt+'">'+hh+'<svg version="1.1"viewBox="0 0 '+wcl+' '+hcl+'"width="'+wcl+'"height="'+hcl+'"preserveAspectRatio="xMaxYMax slice"style="border:1px solid %23448;padding:1px;margin:0 0 -4px;width:'+wcl+'px;background-color:white">'+h+'</svg></div>';
-/*PCI*/ for(const[a]of Object.entries(re3))for(const[aa]of Object.entries(re3))if(re3[aa][0]==re3[a][0].replace("*¹","")&&a!=aa)re3[aa][0]+="*¹";
+        if(h)re2["Total daily hits"][6]='<div style="position:relative"title="Total\nDays:'+td+'\nHits:'+ttt+'">'+hh+'<svg version="1.1"viewBox="0 0 '+wcl+' '+hcl+'"width="'+wcl+'"height="'+hcl+'"preserveAspectRatio="xMaxYMax slice"style="border:1px solid %23448;padding:1px;margin:0 0 -4px;width:'+wcl+'px;background-color:white">'+h+'</svg></div>';
+/*PCI*/ for(const[a]of Object.entries(re3)){s="";for(const[aa]of Object.entries(re3s))if(re3[a][0]==re3s[aa][0]&&a!=aa)s="*¹";re3[a][0]+=s+"-"+re3[a][1];re3[a].splice(1,1)}
     }
     h1+=tipo=="rec"?"":"<br>For info <a href='https://lteitaly.it'target='_blank'>lteitaly.it</a> (registration recommended), <a href='https://www.cellmapper.net'target='_blank'>cellmapper.net</a>, <a href='https://celltracker.it'target='_blank'>Celltracker.it</a>, <a href='https://sqimway.com/'target='_blank'>sqimway.com</a>, <a href='https://5g-tools.com/'target='_blank'>5g-tools</a> or other.";
     function tab()
@@ -649,7 +633,7 @@ function clickStorage(tipo,b)
         if(tipo=="cel"){r+='_ Local storage: '+store['day']+'\n'+JSON.stringify(dys)+'\n\n_ Local storage: '+sn+'\n'+JSON.stringify(re3s).replaceAll('],"',']\n,"')}
         b=new Blob([r],{type:'text/plain'});l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=sn+'.txt';l.click();
     };
-    w.document.write("<!DOCTYPE html><html><style>body{font-family:Arial;font-size:14px}table{text-align:center;white-space:nowrap;border:2px solid %23bbb}</style><body>"+h0+"<br><span id='tb'></span>"+h1+"<br><b>Data saved into browser's local storage. </b><button onclick='savtxt()'>Export</button> in .txt format.</body></html>");tab();
+    w.document.write("<!DOCTYPE html><html><style>body{font-family:Arial;font-size:14px}table{text-align:center;white-space:nowrap;border:2px solid %23bbb}</style><body>"+h0+"<br><span id='tb'></span>"+h1+"<br><b>Possible unavailables modem API data viewed in browser console.<br>Data saved into browser's local storage. </b><button onclick='savtxt()'>Export</button> in .txt format.</body></html>");tab();
     if(b)setTimeout(function()
     {
         for(var inf=[],l=savq.length,i=0;i<l;i++)do{inf[i]=w.prompt(savq[i]+"\nMax "+savl[i]+" char.");if(inf[i]===null)return}while(inf[i].length>savl[i]);
@@ -657,8 +641,8 @@ function clickStorage(tipo,b)
         {
             t=new Date().toLocaleString(navigator.language,{dateStyle: 'short',timeStyle: 'short'});
             if(selsign[b]==b+"cqi0"){rmes=rmis=rmas="";rmec=ro(recmed[b+"cqi0"]);rmic=recmin[b+"cqi0"];rmac=recmax[b+"cqi0"]}else{rmec=rmic=rmac="";rmes=ro(recmed[b+"sign"]);rmis=ro(recmin[b+"sign"]);rmas=ro(recmax[b+"sign"])}
-            re3s.push([t,inf[0],b.toUpperCase(),recant,recpci[b],recearfcn[b],recband[b],recenb[b],recpause[b]+reccount[b]+"-"+(itime/1000),ro(recmed[b+"rssi"]),ro(recmed[b+"rsrp"]),recmax[b+"rsrp"],recmin[b+"rsrp"],ro(recmed[b+"rsrq"]),recmax[b+"rsrq"],recmin[b+"rsrq"],ro(recmed[b+"sinr"]),recmax[b+"sinr"],recmin[b+"sinr"],rmes,rmas,rmis,rmec,rmac,rmic,recneires[b]]);localStorage.setItem(sn,JSON.stringify(re3s));
-            re3.push(loc(re3s[re3s.length-1],7));
+            re3s.push([t,inf[0],b.toUpperCase(),recant,recpci[b],recearfcn[b],recband[b],recenb[b],recpause[b]+reccount[b]+"-"+(itime/1000),ro(recmed[b+"rssi"]),ro(recmed[b+"rsrp"]),recmax[b+"rsrp"],recmin[b+"rsrp"],ro(recmed[b+"rsrq"]),recmax[b+"rsrq"],recmin[b+"rsrq"],ro(recmed[b+"sinr"]),recmax[b+"sinr"],recmin[b+"sinr"],rmes,rmas,rmis,rmec,rmac,rmic,recaggres[b],recneires[b]]);localStorage.setItem(sn,JSON.stringify(re3s));
+            lr=re3s.length-1;re3.push(loc(re3s[lr],7));re3[lr][4]+="-"+re3[lr][5];re3[lr].splice(5,1);
         }
         if(tipo=="bts"){bts[b]=[inf[0],inf[1]];re3[b]=[inf[0],inf[1]];localStorage.setItem(sn,JSON.stringify(re3))}
         tab();
@@ -670,7 +654,7 @@ function ftb()
 <style>
 :root
 {
-    --neitd1:0;--neitd2:0;--neitd3:0;--neitd4:0;
+    --neitd1:0;--neitd2:0;--neitd3:0;
 }
 .val,.vali
 {
@@ -733,10 +717,6 @@ function ftb()
 {
     width:var(--neitd3);
 }
-.nei td:nth-child(4) 
-{
-    width:var(--neitd4);
-}
 .f,.fc,.ft
 {
     border-radius:5px;
@@ -782,7 +762,6 @@ NR SINR:<span id="nrsinr" class="val"></span><span id="mednrsinr" class="valm"><
 <div id="nei" class="f" style="position:relative;width:12em;height:2em;overflow:hidden">
 Neighbor cells <input id="neifor" type="checkbox" onclick="clickNei(this)">
 <table id="neitaps" class="nei"></table><table id="neitab" class="nei val"></table>
-<span style="position:absolute;bottom:0"><span id="neireclte"></span><br><span id="neirecnr"></span></span>
 </div>
 <div id="ant" class="ft">
 <span class="ltenr">NR&nbsp;</span>Antennas:<span id="a1" class="val"></span>-<span id="a2" class="val"></span>
@@ -798,11 +777,11 @@ Availables:<span id="bandsbts" class="val"></span>
 </div>
 <div id="band" class="ft">
 <span class="lte">
-Main:<span id="ltemain" class="val"></span><span id="mode" class="val"></span>&ensp;Frequency dl:<span id="ltedlfreq" class="val"></span>&ensp;Bandwidth dl:<span id="ltedlbandwidth" class="val"></span>&ensp;PCI:<span id="pci" class="val"></span>&ensp;EARFCN dl:<span id="lteearfcndl" class="val"></span>
+Main:<span id="ltemain" class="val"></span><span id="mode" class="val"></span>&ensp;Frequency dl:<span id="ltedlfreq" class="val"></span>&ensp;Bandwidth dl:<span id="ltedlbandwidth" class="val"></span>&ensp;PCI-EARFCN dl:<span id="pci" class="val"></span>-<span id="lteearfcndl" class="val"></span>
 <span id="ltebands"></span>
 </span>
 <span class="nr">
-NR Main:<span id="nrmain" class="val"></span>&ensp;NR Frequency dl:<span id="nrdlfreq" class="val"></span>&ensp;NR Bandwidth dl:<span id="nrdlbandwidth" class="val"></span>&ensp;NR PCI:<span id="scc_pci" class="val"></span>&ensp;NR EARFCN dl:<span id="nrearfcndl" class="val"></span>
+NR Main:<span id="nrmain" class="val"></span>&ensp;NR Frequency dl:<span id="nrdlfreq" class="val"></span>&ensp;NR Bandwidth dl:<span id="nrdlbandwidth" class="val"></span>&ensp;NR PCI-EARFCN dl:<span id="scc_pci" class="val"></span>-<span id="nrearfcndl" class="val"></span>
 <span id="nrbands"></span>
 </span>
 </div>
@@ -811,7 +790,7 @@ NR Main:<span id="nrmain" class="val"></span>&ensp;NR Frequency dl:<span id="nrd
 <div class="f" >
 <button class="but" onclick="clickStorage(\'cel\')">Open Cells</button><br>
 <button class="but" onclick="clickStorage(\'rec\')">Open Rec.</button><br>
-<button class="but" onclick="clickStorage(\'bts\')">Open Loc.</button><br>
+<button class="but" onclick="clickStorage(\'bts\')">Open BTS</button><br>
 <button class="but" onclick="clickTime()">Set Int.</button>
 <button class="but" onclick="clickInfo()">i</button>
 </div>
@@ -819,10 +798,10 @@ NR Main:<span id="nrmain" class="val"></span>&ensp;NR Frequency dl:<span id="nrd
     ');
 }
 /*current value*/
-signnam=
+signname=
 ["nrrsrp"      ,"nrrsrq"      ,"nrsinr"      ,"nrcqi0"                     ,"nrrssi"    ,"nrdlbandwidth"    ,"scc_pci"
 ,"ltersrp"     ,"ltersrq"     ,"ltesinr"     ,"ltecqi0"                    ,"lterssi"   ,"ltedlbandwidth"   ,"pci"];
-signnam2=
+signname2=
 ["nrearfcn" ,"nrdlfreq"
 ,"lteearfcn","ltedlfreq","cell_id","enodeb_id"
 ,"band"   ,"nei_cellid"];
@@ -851,10 +830,10 @@ recmed=
 recmedcha=
 {"nrrsrp":[]   ,"nrrsrq":[]   ,"nrsinr":[]   ,"nrcqi0":[]   ,"nrsign":[]
 ,"ltersrp":[]  ,"ltersrq":[]  ,"ltesinr":[]  ,"ltecqi0":[]  ,"ltesign":[]};
+recnumagg={"lte":{},"nr":{}},recaggres={"lte":"","nr":""};
 recnumnei={"lte":{},"nr":{}},recneires={"lte":"","nr":""};
-recant="",recpci={"lte":"","nr":""},recearfcn={"lte":"","nr":""},recband={"lte":"","nr":""},recenb={"lte":"","nr":""},recenbnr="";
-reccount={"lte":0,"nr":0},recmaxcount={"lte":999,"nr":999},recpause={"lte":"","nr":""},recstatus={"lte":0,"nr":0};/*status 0off1on2pause3end*/
-recvalnot={"lte":false,"nr":false};
+recant="",recpci={"lte":"","nr":""},recearfcn={"lte":"","nr":""},recband={"lte":"","nr":""},recenb={"lte":"","nr":""},recenbnr={"lte":"","nr":""};
+reccount={"lte":0,"nr":0},recmaxcount={"lte":999,"nr":999},recpause={"lte":"","nr":""},recvalnot={"lte":false,"nr":false},recstatus={"lte":0,"nr":0};/*status 0off1on2pause3end*/
 /*curMed*/
 curmed=
 {"nrrsrp":[]   ,"nrrsrq":[]  ,"nrsinr":[]    ,"nrsign":[]   ,"nrcqi0":[]
@@ -955,6 +934,6 @@ var bts_location={
 };
 status="",netmode="",signal="",antennatype="",start(),interval=setInterval(currentData,itime);
 tit("Che la banda sia con te! Hack by Miononno&%239829; & Riccardo Fanelli"),setTimeout(tit,4000);
-info="_ Huawei router Hack - Base code v5.0 by miononno.it, Advanced v2.1.0 (10/2026) by Riccardo Fanelli.\n_ Tested with Huawei B818 and B636 4G router and Firefox, Edge, Chrome browsers.",msg(info+"\n_ Type: netmode, signal, status, antennatype");msg("Geographical area: "+geo_area+" (set in script)");
+info="_ Huawei router Hack - Base code v5.0 by miononno.it, Advanced v2.2.0 (11/2026) by Riccardo Fanelli.\n_ Tested with Huawei B818 and B636 4G router and Firefox, Edge, Chrome browsers.",msg(info+"\n_ Type: netmode, signal, status, antennatype");msg("Geographical area: "+geo_area+" (set in script)");
 /*URLFormat "#"=>"%23"; Script max char 64k*/
 ```

@@ -1,3 +1,8 @@
+**** Huawei router API (used or absent) --->...
+**** Other functions for direct use of API  --->...
+**** Deficient Huawei router APIs --->...
+
+
 ********************************************
 **** Huawei router API (used or absent) ****
 ********************************************
@@ -32,8 +37,8 @@ Tag name in API         Example string API value                                
 <nrearfcn>              "DL:629000 UL:629000"                                   always          NR main frequency id        nrearfcn -> nrearfcndl, nrearfcnul ->..
                                                                                                                             ..-> nrmain (if not available new API)
 <nrdlfreq>              "3435000kHz"                                            always          NR main frequency           nrdlfreq (dl)
-<band>                  "7" (or)..                                              not always(old) ..(or) LTE main band        band->ltemain
-                        .."10MHz@1302(B3) + 10MHz@150(B1) + 100MHz@620000(N78)" not always(new) ..(or) LTE & NR..     
+<band>                  "7" (or)..                                              old format      ..(or) LTE main band        band->ltemain
+                        .."10MHz@1302(B3) + 10MHz@150(B1) + 100MHz@620000(N78)" new format      ..(or) LTE & NR..     
                                                                                                 ..(and) 2nds (dl)bandwidth  (instant view)
                                                                                                 ..(and) 2nds earfcn(dl)     (instant view & aggregate stored)
                                                                                                 ..(and) main bands          ltemain & nrmain
@@ -60,7 +65,7 @@ name="csrf_token" content="..."                                                 
 
 
 ************************************************
-**** other functions for direct use of API  ****
+**** Other functions for direct use of API  ****
 ************************************************
 
 Function            Info
@@ -78,13 +83,12 @@ Tag name in API     when/where Deficient    Info API                            
 -----------------------------------------------------------------------------------------------------------------------------------------------------------------
 <nei_cellid>        Always                  neighbor PCI (cells)                Not unequivocal identification bands or cells; NR?
 <cqi0>              in old API              LTE main quality value              Not signal value
-<enodeb_id>         in old API              LTE main EnodeB identification      *resolved*
-<ltedlfreq>         in old API              LTE main frequency                  *resolved*
-(nrrssi)            Always                  NR main signal value                Not signal value
+<enodeb_id>         in old API              LTE main EnodeB identification      Not identification node & BTS location(resolved with cell_id)
+<ltedlfreq>         in old API              LTE main frequency                  Not performance band(resolved with earfcn -> earfcndl)
+(NR)(nrrssi)        Always                  NR main signal value                Not signal value
 <nrcqi0>            in old API?             NR main quality value               Not signal value
-<scc_pci>           in old API?             NR main short cell identification   Sever deficient for unequivocal identification NR main band or cell; 
-                                                                                *partially resolved* with if availables scc_pci+nrearfcn, but possible change by operator network
-(nrcell_id)         Always                  NR main cell identification         Sever deficient for unequivocal identification NR main band or cell & node & BTS
-(gnodeb_id)         Always                  NR main GnodeB identification       Not identification node & BTS
-<band>              in old API              LTE main band                       Not 2nds LTE bands; Not main & 2nds NR bands; NR main band *resolved*
-<band>              in new API              LTE & NR main & 2nd bands           Not unequivocal identification for 2nds LTE & NR band
+<scc_pci>           in old API?             NR main short cell identification   Sever deficient for unequivocal identification NR main band or cell
+(NR)(nrcell_id)     Always                  NR main cell identification         Sever deficient for unequivocal identification NR main band or cell & node & BTS loc.
+(NR)(gnodeb_id)     Always                  NR main GnodeB identification       Not identification node & BTS location
+<band>              in old API format       LTE main band                       Not 2nds LTE bands; Not main(resolved with nrearfcn -> nrearfcndl) & 2nds NR bands
+<band>              in new API format       LTE & NR main & 2nd bands           Not unequivocal identification for 2nds LTE & NR bands
